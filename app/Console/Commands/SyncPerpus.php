@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+class SyncPerpus extends Command
+{
+    protected $signature = 'perpus:sync';
+
+    protected $description = 'Sinkronkan data buku dari perpus A, B, dan C ke database pusat';
+
+    public function handle(): int
+    {
+        $now = now();
+
+        // Cara membaca tiap perpus dan menyeragamkannya ke format pusat
+        $sumber = [
+            'A' => [
+                'tabel' => 'perpus_a.books',
+                'map' => fn ($r) => [
+                    'source_book_id' => (string) $r->id,
+                    'judul' => $r->judul,
+                    'penulis' => $r->penulis,
+                    'link_ebook' => $r->link_ebook,
+                    'status_asal' => $r->status === 'tersedia' ? 'tersedia' : 'dipinjam',
+                    'isbn' => $r->isbn,
+                    'jumlah_halaman' => null,
+                    'tahun_terbit' => null,
+                ],
+            ],
+            'B' => [
+                'tabel' => 'perpus_b.buku',
+                'map' => fn ($r) => [
+                    'source_book_id' => (string) $r->kode,
+                    'judul' => $r->judul,
+                    'penulis' => $r->penulis,
+                    'link_ebook' => $r->link_ebook,
+                    'status_asal' => (int) $r->tersedia === 1 ? 'tersedia' : 'dipinjam',
+                    'isbn' => null,
+                    'jumlah_halaman' => $r->jumlah_halaman,
+                    'tahun_terbit' => null,
+                ],
+            ],
+            'C' => [
+                'tabel' => 'perpus_c.catalog',
+                'map' => fn ($r) => [
+                    'source_book_id' => (string) $r->book_id,
+                    'judul' => $r->title,
+                    'penulis' => $r->author,
+                    'link_ebook' => $r->ebook_url,
+                    'status_asal' => $r->availability === 'available' ? 'tersedia' : 'dipinjam',
+                    'isbn' => null,
+                    'jumlah_halaman' => null,
+                    'tahun_terbit' => $r->year_published,
+                ],
+            ],
+        ];
+
+        foreach ($sumber as $kode => $cfg) {
+            $libraryId = DB::table('libraries')->where('kode', $kode)->value('id');
+
+            if (! $libraryId) {
+                $this->error("Perpus {$kode} belum ada di tabel libraries. Jalankan: php artisan db:seed");
+                return self::FAILURE;
+            }
+
+            $rows = DB::table($cfg['tabel'])->get()->map(function ($r) use ($cfg, $libraryId, $now) {
+                return $cfg['map']($r) + [
+                    'library_id' => $libraryId,
+                    'synced_at' => $now,
+                ];
+            })->all();
+
+            if (count($rows) > 0) {
+                DB::table('books')->upsert(
+                    $rows,
+                    ['library_id', 'source_book_id'], // kunci unik (uq_sumber)
+                    ['judul', 'penulis', 'link_ebook', 'status_asal', 'isbn', 'jumlah_halaman', 'tahun_terbit', 'synced_at']
+                );
+            }
+
+            $this->info("Perpus {$kode}: " . count($rows) . ' buku disinkronkan');
+        }
+
+        return self::SUCCESS;
+    }
+}
