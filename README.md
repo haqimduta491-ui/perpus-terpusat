@@ -1,76 +1,28 @@
 # Katalog Perpustakaan Terpusat
 
-Aplikasi web lokal yang menggabungkan katalog dari beberapa perpustakaan
-(A, B, C) yang struktur databasenya berbeda ke dalam satu database pusat.
-Pengguna bisa melihat dan mencari buku beserta lokasi, alamat perpus,
-status ketersediaan, dan link e-book.
+Web katalog yang menyatukan data dari beberapa database perpustakaan (struktur berbeda) ke satu database pusat `perpus_pusat`.
 
-> Proyek ini memakai **data dummy** dan dijalankan secara **lokal**.
+## Cara menjalankan (lokal)
+1. `composer install`
+2. Salin `.env.example` ke `.env`, isi pengaturan database, lalu `php artisan key:generate`
+3. `php artisan migrate`
+4. Data dummy: `php artisan db:seed --class=PerpusDummySeeder` (PERINGATAN: menghapus dan membuat ulang database perpus_a/b/c)
+5. `php artisan perpus:sync`
+6. `php artisan serve`
 
-## Cara kerja
+## Perintah penting
+- `php artisan perpus:sync`: sinkronisasi data dari perpus asal ke pusat
+- `php artisan loans:cancel-expired`: batalkan peminjaman requested yang lewat batas ambil
+- Scheduler: pasang cron `* * * * * php artisan schedule:run` (lokal: `php artisan schedule:work`)
 
-```
-DB perpus_a ─┐
-DB perpus_b ─┼─► php artisan perpus:sync ─► DB perpus_pusat ─► Web Laravel
-DB perpus_c ─┘
-```
+## Catatan desain
+- `perpus_pusat` adalah sumber kebenaran peminjaman online; database perpus asal tidak ditulis balik.
+- Status tersedia = status_asal tersedia DAN tidak ada peminjaman aktif.
+- Satu judul = satu eksemplar.
+- Buku yang dihapus di perpus asal belum ikut terhapus di pusat (keterbatasan yang diketahui).
+- Alamat dan kontak perpus adalah data dummy.
 
-Tiap perpus punya struktur kolom dan format status yang berbeda. Perintah
-`perpus:sync` menyeragamkannya ke tabel `books` di `perpus_pusat`.
-Sinkronisasi aman dijalankan berulang kali (data diperbarui, tidak dobel).
-
-## Kebutuhan
-
-- PHP 8.3 atau lebih baru
-- Composer
-- MySQL 8 (atau MariaDB)
-- Disarankan: [Laragon](https://laragon.org) di Windows
-
-## Instalasi
-
-1. Unduh proyek, lalu masuk ke foldernya.
-2. Pasang dependensi:
-   ```
-   composer install
-   ```
-3. Salin file pengaturan dan buat kunci aplikasi:
-   ```
-   copy .env.example .env
-   php artisan key:generate
-   ```
-   (di Mac/Linux: `cp .env.example .env`)
-4. Pastikan MySQL menyala, lalu buat database kosong bernama `perpus_pusat`
-   (lewat HeidiSQL atau phpMyAdmin). Sesuaikan `DB_USERNAME` dan
-   `DB_PASSWORD` di `.env` jika berbeda.
-5. Buat tabel dan data dummy:
-   ```
-   php artisan migrate:fresh --seed
-   ```
-6. Sinkronkan data ke database pusat:
-   ```
-   php artisan perpus:sync
-   ```
-7. Jalankan:
-   ```
-   php artisan serve
-   ```
-   Buka http://127.0.0.1:8000
-
-## Peringatan
-
-`php artisan db:seed` dan `migrate:fresh --seed` **menghapus dan membuat
-ulang** database dummy `perpus_a`, `perpus_b`, `perpus_c`. User MySQL harus
-punya izin `CREATE DATABASE`. Jangan jalankan di server berisi data penting.
-
-## Yang sudah ada
-
-- [x] Database dummy perpus A, B, C dan database pusat
-- [x] Sinkronisasi ke database pusat (`php artisan perpus:sync`)
-- [x] Daftar buku dengan lokasi dan alamat perpus
-- [x] Pencarian berdasarkan judul atau penulis
-
-## Rencana
-
-- [ ] Login (user, admin pusat, admin perpus)
-- [ ] Peminjaman online dan dashboard konfirmasi
-- [ ] Sinkronisasi terjadwal dan pembatalan otomatis
+## Sebelum deploy
+- Jangan jalankan `DemoAccountSeeder` dan `PerpusDummySeeder` di server.
+- Buat akun admin asli dengan password kuat.
+- Pastikan `APP_DEBUG=false` dan `APP_ENV=production` di `.env` server.
