@@ -65,3 +65,14 @@
     </table>
 </body>
 </html>
+<div style="text-align:right; font-size:14px; margin-bottom:10px;">
+    @auth
+        Halo, {{ auth()->user()->name }} ({{ auth()->user()->role }})
+        <form method="POST" action="{{ url('/logout') }}" style="display:inline;">
+            @csrf
+            <button type="submit">Keluar</button>
+        </form>
+    @else
+        <a href="{{ url('/login') }}">Login</a>
+    @endauth
+</div>
