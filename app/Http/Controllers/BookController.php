@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Book;
+use App\Models\Loan;
 use Illuminate\Http\Request;
 
 class BookController
@@ -11,7 +12,11 @@ class BookController
     {
         $q = trim((string) $request->query('q', ''));
 
-        $books = Book::with('library')
+        $books = Book::with([
+                'library',
+                // Hanya peminjaman aktif yang dimuat.
+                'loans' => fn ($query) => $query->whereIn('status', Loan::STATUS_AKTIF),
+            ])
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($w) use ($q) {
                     $w->where('judul', 'like', "%{$q}%")
