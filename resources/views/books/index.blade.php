@@ -62,7 +62,8 @@
                 </td>
                 <td>
                     @if ($bisaPinjam && auth()->check() && auth()->user()->role === 'user')
-                        <form class="inline" method="POST" action="{{ route('loans.store', $book) }}">
+                        <form class="inline" method="POST" action="{{ route('loans.store', $book) }}"
+                              onsubmit="var b=this.querySelector('button'); if (b.disabled) { return false; } b.disabled = true; b.textContent = 'Memproses...';">
                             @csrf
                             <button type="submit">Pinjam</button>
                         </form>
