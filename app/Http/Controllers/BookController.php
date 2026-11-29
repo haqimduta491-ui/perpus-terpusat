@@ -14,9 +14,9 @@ class BookController
 
         $books = Book::with([
                 'library',
-                // Hanya peminjaman aktif yang dimuat.
                 'loans' => fn ($query) => $query->whereIn('status', Loan::STATUS_AKTIF),
             ])
+            ->where('aktif', true)
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($w) use ($q) {
                     $w->where('judul', 'like', "%{$q}%")

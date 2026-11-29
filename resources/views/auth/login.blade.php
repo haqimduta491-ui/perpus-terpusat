@@ -72,13 +72,7 @@
             <button type="submit">Masuk</button>
         </form>
 
-        <div class="demo">
-            <strong>Akun DEMO (hanya lokal):</strong><br>
-            adminpusat@demo.test<br>
-            adminperpusa@demo.test<br>
-            user@demo.test<br>
-            Password semuanya: demo12345
-        </div>
+        
 
         <p><a href="{{ url('/') }}">&larr; Kembali ke katalog</a></p>
     </div>

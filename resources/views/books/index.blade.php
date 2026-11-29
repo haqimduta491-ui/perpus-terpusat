@@ -1,52 +1,15 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Katalog Perpustakaan Terpusat</title>
-    <style>
-        body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 1000px; padding: 0 1rem; color: #222; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-        th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-        th { background: #f3f4f6; }
-        .badge { padding: .15rem .5rem; border-radius: 999px; font-size: .85rem; }
-        .ok { background: #dcfce7; color: #166534; }
-        .out { background: #fee2e2; color: #991b1b; }
-        .pesan { background: #dcfce7; color: #166534; padding: .6rem; border-radius: 6px; margin-top: 1rem; }
-        .galat { background: #fee2e2; color: #991b1b; padding: .6rem; border-radius: 6px; margin-top: 1rem; }
-        small { color: #666; }
-    </style>
-</head>
-<body>
-    <div style="text-align:right; font-size:14px; margin-bottom:10px;">
-                @auth
-            Halo, {{ auth()->user()->name }} ({{ auth()->user()->role }})
-            @if (in_array(auth()->user()->role, ['admin_perpus', 'admin_pusat']))
-                | <a href="{{ route('admin.loans.index') }}">Dashboard Admin</a> |
-            @endif
-            <form method="POST" action="{{ url('/logout') }}" style="display:inline;">
-                @csrf
-                <button type="submit">Keluar</button>
-            </form>
-        @else
-            <a href="{{ url('/login') }}">Login</a>
-        @endauth
-    </div>
+@extends('layouts.app')
 
+@section('title', 'Katalog Perpustakaan Terpusat')
+
+@section('content')
     <h1>Katalog Perpustakaan Terpusat</h1>
     <small>Data dari Perpustakaan A, B, dan C</small>
-
-    @if (session('pesan'))
-        <div class="pesan">{{ session('pesan') }}</div>
-    @endif
-    @if (session('galat'))
-        <div class="galat">{{ session('galat') }}</div>
-    @endif
 
     <form method="GET" action="/" style="margin:1rem 0; display:flex; gap:.5rem;">
         <input type="text" name="q" value="{{ $q }}" placeholder="Cari judul atau penulis..."
                style="flex:1; padding:.5rem; border:1px solid #bbb; border-radius:6px;">
-        <button type="submit" style="padding:.5rem 1rem; border:0; border-radius:6px; background:#2563eb; color:#fff; cursor:pointer;">Cari</button>
+        <button type="submit" style="padding:.5rem 1rem; border:0; border-radius:6px; background:#2563eb; color:#fff;">Cari</button>
         @if ($q !== '')
             <a href="/" style="padding:.5rem 1rem; border-radius:6px; background:#6b7280; color:#fff; text-decoration:none;">Reset</a>
         @endif
@@ -99,7 +62,7 @@
                 </td>
                 <td>
                     @if ($bisaPinjam && auth()->check() && auth()->user()->role === 'user')
-                        <form method="POST" action="{{ route('loans.store', $book) }}">
+                        <form class="inline" method="POST" action="{{ route('loans.store', $book) }}">
                             @csrf
                             <button type="submit">Pinjam</button>
                         </form>
@@ -111,5 +74,4 @@
         @endforeach
         </tbody>
     </table>
-</body>
-</html>
+@endsection

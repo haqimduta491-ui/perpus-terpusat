@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class SyncPerpus extends Command
 {
@@ -14,6 +15,7 @@ class SyncPerpus extends Command
     public function handle(): int
     {
         $now = now();
+        $adaGagal = false;
 
         // Cara membaca tiap perpus dan menyeragamkannya ke format pusat
         $sumber = [
@@ -62,28 +64,50 @@ class SyncPerpus extends Command
             $libraryId = DB::table('libraries')->where('kode', $kode)->value('id');
 
             if (! $libraryId) {
-                $this->error("Perpus {$kode} belum ada di tabel libraries. Jalankan: php artisan db:seed");
+                $this->error("Perpus {$kode} belum ada di tabel libraries. Isi dulu tabel libraries.");
                 return self::FAILURE;
             }
 
-            $rows = DB::table($cfg['tabel'])->get()->map(function ($r) use ($cfg, $libraryId, $now) {
+            // Pengaman: kalau perpus gagal dibaca, lewati. Jangan menonaktifkan bukunya.
+            try {
+                $data = DB::table($cfg['tabel'])->get();
+            } catch (Throwable $e) {
+                $this->error("Perpus {$kode} GAGAL dibaca, dilewati: " . $e->getMessage());
+                $adaGagal = true;
+                continue;
+            }
+
+            $rows = $data->map(function ($r) use ($cfg, $libraryId, $now) {
                 return $cfg['map']($r) + [
                     'library_id' => $libraryId,
                     'synced_at' => $now,
+                    'aktif' => true,
                 ];
             })->all();
 
-            if (count($rows) > 0) {
+            if (count($rows) === 0) {
+                $this->warn("Perpus {$kode}: tabel sumber kosong. Tidak ada yang diubah (pengaman).");
+                continue;
+            }
+
+            DB::transaction(function () use ($rows, $libraryId, $kode, &$nonaktif) {
                 DB::table('books')->upsert(
                     $rows,
                     ['library_id', 'source_book_id'], // kunci unik (uq_sumber)
-                    ['judul', 'penulis', 'link_ebook', 'status_asal', 'isbn', 'jumlah_halaman', 'tahun_terbit', 'synced_at']
+                    ['judul', 'penulis', 'link_ebook', 'status_asal', 'isbn', 'jumlah_halaman', 'tahun_terbit', 'synced_at', 'aktif']
                 );
-            }
 
-            $this->info("Perpus {$kode}: " . count($rows) . ' buku disinkronkan');
+                // Buku yang tidak ada lagi di sumber dinonaktifkan, bukan dihapus (riwayat loans tetap utuh).
+                $nonaktif = DB::table('books')
+                    ->where('library_id', $libraryId)
+                    ->where('aktif', true)
+                    ->whereNotIn('source_book_id', array_column($rows, 'source_book_id'))
+                    ->update(['aktif' => false]);
+            });
+
+            $this->info("Perpus {$kode}: " . count($rows) . " buku disinkronkan, {$nonaktif} dinonaktifkan");
         }
 
-        return self::SUCCESS;
+        return $adaGagal ? self::FAILURE : self::SUCCESS;
     }
 }

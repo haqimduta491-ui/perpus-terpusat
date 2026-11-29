@@ -4,36 +4,47 @@ namespace App\Http\Controllers;
 
 use App\Models\Book;
 use App\Models\Loan;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class LoanController
 {
+    public const MAKS_PINJAMAN_AKTIF = 3;
+
     public function store(Request $request, Book $book)
     {
-        $hasil = DB::transaction(function () use ($request, $book) {
-            // Kunci baris buku ini sampai transaksi selesai.
+        $userId = $request->user()->id;
+
+        $hasil = DB::transaction(function () use ($userId, $book) {
+            // Kunci baris user supaya dua permintaan dari user yang sama diproses bergantian.
+            User::whereKey($userId)->lockForUpdate()->first();
             $buku = Book::whereKey($book->id)->lockForUpdate()->first();
 
-            if ($buku->status_asal !== 'tersedia') {
+            if (! $buku || $buku->status_asal !== 'tersedia') {
                 return ['galat', 'Buku ini sedang dipinjam di perpustakaan asal.'];
             }
 
-            if ($buku->loans()->aktif()->exists()) {
+            if (Loan::where('book_id', $buku->id)->aktif()->exists()) {
                 return ['galat', 'Buku ini sudah dipesan atau dipinjam orang lain.'];
             }
 
-            Loan::create([
-                'user_id'        => $request->user()->id,
-                'book_id'        => $buku->id,
-                'status'         => 'requested',
-                'tanggal_pinjam' => now(),
-                'batas_ambil'    => now()->addDays(2),
-            ]);
+            $jumlahAktif = Loan::where('user_id', $userId)->aktif()->count();
+            if ($jumlahAktif >= self::MAKS_PINJAMAN_AKTIF) {
+                return ['galat', 'Batas peminjaman tercapai: maksimal ' . self::MAKS_PINJAMAN_AKTIF . ' pinjaman aktif.'];
+            }
 
-            return ['pesan', 'Pengajuan berhasil. Ambil bukunya sebelum ' . now()->addDays(2)->format('d-m-Y H:i') . '.'];
+            $loan = new Loan();
+            $loan->user_id = $userId;
+            $loan->book_id = $buku->id;
+            $loan->status = 'requested';
+            $loan->tanggal_pinjam = now();
+            $loan->batas_ambil = now()->addDays(2);
+            $loan->save();
+
+            return ['pesan', 'Pengajuan berhasil. Ambil bukunya sebelum ' . $loan->batas_ambil->format('d-m-Y H:i') . '.'];
         });
 
-        return back()->with($hasil[0], $hasil[1]);
+        return redirect('/')->with($hasil[0], $hasil[1]);
     }
 }

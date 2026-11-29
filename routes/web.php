@@ -29,3 +29,9 @@ Route::post('/logout', [AuthController::class, 'logout'])
         Route::post('/peminjaman/{loan}/kembali', [AdminLoanController::class, 'kembali'])->name('loans.kembali');
         Route::post('/peminjaman/{loan}/batal', [AdminLoanController::class, 'batal'])->name('loans.batal');
     });
+    Route::get('/daftar', [\App\Http\Controllers\RegisterController::class, 'show'])
+    ->middleware('guest')
+    ->name('register');
+
+Route::post('/daftar', [\App\Http\Controllers\RegisterController::class, 'store'])
+    ->middleware(['guest', 'throttle:10,1']);
